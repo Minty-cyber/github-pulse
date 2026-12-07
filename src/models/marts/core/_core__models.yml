@@ -38,3 +38,34 @@ models:
         data_tests: [not_null]
       - name: recorded_from
         description: First date the type appears in the data. PullRequestReviewEvent starts on 2020-08-18, the rest on 2020-01-01.
+
+  - name: dim_repos
+    description: One row per repository, keyed on repo_id, with its latest name and an automation flag.
+    columns:
+      - name: repo_id
+        description: GitHub's repository ID. The stable key; names change and can be reused.
+        data_tests: [unique, not_null]
+      - name: repo_full_name
+        description: Latest owner/name for the repository.
+        data_tests: [not_null]
+      - name: repo_owner
+        description: Owner part of the latest name.
+      - name: repo_name
+        description: Repository part of the latest name.
+      - name: name_change_count
+        description: Number of times the repository has been renamed or transferred.
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+      - name: first_activity_date
+        description: First day with activity in the data.
+      - name: latest_activity_date
+        description: Last day with activity in the data.
+      - name: is_automated
+        description: True if any month had heavy activity dominated by one event type or by bots.
+        data_tests: [not_null]
+      - name: automated_months
+        description: Number of months flagged as automated.
+      - name: max_monthly_events
+        description: Busiest month's event count.
