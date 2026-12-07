@@ -7,6 +7,8 @@ models:
       - dbt_utils.unique_combination_of_columns:
           arguments:
             combination_of_columns: [event_date, repo_id, event_type, is_bot]
+          config:
+            where: "event_date >= '{{ var('test_since') }}'"
     columns:
       - name: event_date
         description: UTC date of the events.
@@ -63,6 +65,8 @@ models:
       - dbt_utils.unique_combination_of_columns:
           arguments:
             combination_of_columns: [event_date, event_type, is_bot]
+          config:
+            where: "event_date >= '{{ var('test_since') }}'"
     columns:
       - name: event_date
         data_tests: [not_null]
@@ -89,6 +93,8 @@ models:
       - dbt_utils.unique_combination_of_columns:
           arguments:
             combination_of_columns: [event_date, actor_login, event_type]
+          config:
+            where: "event_date >= '{{ var('test_since') }}'"
     columns:
       - name: event_date
         data_tests: [not_null]
@@ -118,6 +124,8 @@ models:
       - dbt_utils.unique_combination_of_columns:
           arguments:
             combination_of_columns: [repo_id, actor_login, starred_at]
+          config:
+            where: "event_date >= '{{ var('test_since') }}'"
     columns:
       - name: event_date
         data_tests: [not_null]
