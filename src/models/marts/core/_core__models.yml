@@ -69,3 +69,30 @@ models:
         description: Number of months flagged as automated.
       - name: max_monthly_events
         description: Busiest month's event count.
+
+  - name: dim_actors
+    description: One row per actor login (lowercased), with bot and suspected-automation flags and an activity summary.
+    columns:
+      - name: actor_login
+        description: Lowercased GitHub login. GitHub logins are case-insensitive, so this is the key.
+        data_tests: [unique, not_null]
+      - name: is_bot
+        description: True if the login ends in [bot] or is listed in the known_bots seed.
+        data_tests: [not_null]
+      - name: is_suspected_automation
+        description: True if the actor's busiest day reached the automation_actor_daily_events threshold.
+        data_tests: [not_null]
+      - name: first_activity_date
+        description: First day the actor appears in the data.
+      - name: latest_activity_date
+        description: Last day the actor appears in the data.
+      - name: active_days
+        description: Number of days with activity.
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 1
+      - name: total_events
+        description: Total events across all days.
+      - name: max_daily_events
+        description: Events on the actor's busiest day.
