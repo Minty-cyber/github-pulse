@@ -6,7 +6,7 @@
 > of public GitHub activity — ~15 billion events, modeled dimensionally in
 > BigQuery, visualized as a Year-in-Review dashboard in Metabase.
 
-![Status](https://img.shields.io/badge/status-mart%20build%20in%20progress-yellow)
+![Status](https://img.shields.io/badge/status-marts%20built%2C%20dashboard%20in%20progress-yellow)
 ![Stack](https://img.shields.io/badge/stack-BigQuery%20·%20dbt%20·%20Terraform%20·%20Metabase-blue)
 ![Cost](https://img.shields.io/badge/build%20cost-%240-brightgreen)
 
@@ -30,7 +30,7 @@ patterns, and month-by-month insights.
 | Date range covered | 2020-01-01 → 2024-12-31 |
 | Raw data scanned (one-time backfill) | ~5 TiB |
 | Staging tables | 4 |
-| Mart tables (planned) | 2 fact + 3 dimension (star schema) |
+| Mart tables | 2 fact + 4 dimension (star schema) |
 | Final storage footprint | ~200 GB (will drop to ~20 GB post-cleanup) |
 | **Build cost (out of pocket)** | **$0** (fully covered by GCP free trial credits) |
 | **Ongoing monthly cost** | **~$4** (will drop to ~$0.15 after cleanup) |
@@ -53,14 +53,16 @@ breakdown.
 ```
 gh-pulse/
 ├── README.md                 # you are here
+├── Makefile                  # dbt and BigQuery commands (run `make help`)
 ├── infra/                    # Terraform (reference implementation)
-├── dbt/                      # dbt project — sources, staging, marts
+├── src/                      # dbt project — sources, staging, intermediate, marts, seeds, macros
 ├── metabase/                 # dashboard definitions (JSON) + local docker-compose
 ├── scripts/                  # bootstrap, backfill, cost-check helpers
 ├── docs/
 │   ├── architecture.md       # system overview + diagrams
 │   ├── data_model.md         # dimensional model walkthrough
-│   ├── raw-data-eda.md       # data quality checks to run on the raw tables
+│   ├── erd.dbml              # mart ERD source (renders on dbdiagram.io)
+│   ├── raw-data-eda.md       # data quality findings for the raw tables
 │   ├── runbook.md            # how to reproduce / run locally
 │   ├── cost_report.md        # honest spend summary
 │   └── decisions/            # ADRs (numbered, one per real decision)
@@ -75,7 +77,7 @@ Rather than hide the tradeoffs this project navigated, they live in
 Reading these is probably the best way to evaluate the engineering judgment
 behind the code:
 
-- **[ADR 0001](docs/decisions/0001-why-bigquery.md)** — Why BigQuery and not Snowflake, Databricks, or DuckDB
+- **[ADR 0001](docs/decisions/001-why-bigquery.md)** — Why BigQuery and not Snowflake, Databricks, or DuckDB
 - **[ADR 0002](docs/decisions/0002-pre-aggregate-at-staging.md)** — Why staging aggregates on the way in, not event-level
 - **[ADR 0003](docs/decisions/0003-use-metabase-selfhosted.md)** — Why Metabase (and self-hosted) over Looker/Superset/Tableau
 - **[ADR 0005](docs/decisions/0005-skip-payload-extraction.md)** — Why PR-detail queries were cut mid-backfill
@@ -94,8 +96,9 @@ are in [`docs/raw-data-eda.md`](docs/raw-data-eda.md).
 
 ## Data model (preview)
 
-A classic Kimball-style dimensional model with two fact tables sharing
-conformed dimensions:
+A classic Kimball-style dimensional model with two fact tables
+(`fct_daily_repo_events`, `fct_daily_actor_events`) sharing four conformed
+dimensions (`dim_dates`, `dim_repos`, `dim_actors`, `dim_event_types`):
 
 ![Mart ERD](docs/images/mart-erd.png)
 
@@ -126,18 +129,20 @@ git clone https://github.com/<you>/gh-pulse.git && cd gh-pulse
 # 2. GCP setup (new project, link billing, enable BigQuery API)
 #    See docs/runbook.md for the full checklist
 
-# 3. Install dbt
-python -m venv .venv && source .venv/bin/activate
-pip install dbt-bigquery
+# 3. Install dbt (v2, the Fusion engine) — see the dbt docs for your platform
 
 # 4. Configure dbt
-cp dbt/profiles.yml.example dbt/profiles.yml
-# edit profiles.yml with your project ID + service account key path
+gcloud auth application-default login
+# add a `github_pulse` profile to ~/.dbt/profiles.yml (BigQuery, method: oauth,
+# your project ID, dataset dbt_dev, location US)
 
-# 5. Run the models (once marts are built)
-cd dbt && dbt build
+# 5. Install packages, load seeds, build and test the models
+make deps
+make seed
+make build
+# `make help` lists every command, including cost and storage checks
 
-# 6. Launch Metabase locally
+# 6. Launch Metabase locally (once the dashboard is built)
 cd metabase && docker-compose up
 # → open http://localhost:3000, connect to BigQuery, import year_in_review.json
 ```
