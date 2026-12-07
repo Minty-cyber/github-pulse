@@ -1,0 +1,20 @@
+version: 2
+
+models:
+  - name: dim_dates
+    description: One row per day from 2020-01-01 to 2024-12-31, flagged when the source data is missing or incomplete.
+    columns:
+      - name: date_day
+        description: Calendar day (UTC).
+        data_tests: [unique, not_null]
+      - name: is_outage_day
+        description: True when the day is listed in the data_quality_dates seed.
+        data_tests: [not_null]
+      - name: issue_type
+        description: "missing or partial; null on normal days."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [missing, partial]
+      - name: incident
+        description: Outage the day belongs to, such as 2021-10. Null on normal days.

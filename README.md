@@ -97,15 +97,10 @@ are in [`docs/raw-data-eda.md`](docs/raw-data-eda.md).
 A classic Kimball-style dimensional model with two fact tables sharing
 conformed dimensions:
 
-```
-                            dim_dates
-                                │
-                                │
-dim_actors ─── fct_daily_actor_events        fct_daily_repo_events ─── dim_repos
-                                                    │
-                                                    │
-                                                dim_event_types
-```
+![Mart ERD](docs/images/mart-erd.png)
+
+The diagram is generated from [`docs/erd.dbml`](docs/erd.dbml); paste that file
+into [dbdiagram.io](https://dbdiagram.io/d) to view or edit it.
 
 Full walkthrough — including the derivation from business questions to grain
 to tables — in [`docs/data_model.md`](docs/data_model.md).
