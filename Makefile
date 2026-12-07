@@ -9,7 +9,7 @@ DATASETS = $(shell bq ls --project_id=$(PROJECT) | awk 'NR>2 {print $$1}')
 SIZES    = $(foreach d,$(DATASETS),select "$(d)" as dataset, table_id, size_bytes from `$(PROJECT).$(d).__TABLES__` union all) select "none" as dataset, "none" as table_id, 0 as size_bytes
 
 .DEFAULT_GOAL := help
-.PHONY: help deps seed build test dim-dates dim-event-types check-dim-event-types check-dim-dates dry-run-dim-dates datasets free-tier quota-today top-queries storage-total storage-by-dataset storage-top-tables
+.PHONY: help deps seed build test dim-dates dim-event-types check-dim-event-types dim-repos check-dim-repos check-dim-dates dry-run-dim-dates datasets free-tier quota-today top-queries storage-total storage-by-dataset storage-top-tables
 
 help: ## Show this list
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "} {printf "  %-22s %s\n", $$1, $$2}'
@@ -32,6 +32,12 @@ dim-dates: ## Build and test dim_dates
 	cd $(DBT_DIR) && $(DBT) build --select dim_dates
 
 ## BigQuery checks ---------------------------------------------------
+
+dim-repos: ## Build and test dim_repos
+	cd $(DBT_DIR) && $(DBT) build --select dim_repos
+
+check-dim-repos: ## dim_repos should have the same repo count as int_repo_latest_name
+	$(BQ) 'select count(*) as repos, (select count(*) from `$(PROJECT).dbt_dev_intermediate.int_repo_latest_name`) as intermediate_repos, countif(is_automated) as automated_repos, max(name_change_count) as max_renames from `$(PROJECT).dbt_dev_core.dim_repos`'
 
 dim-event-types: ## Build and test dim_event_types
 	cd $(DBT_DIR) && $(DBT) build --select dim_event_types
