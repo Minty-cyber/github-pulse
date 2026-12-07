@@ -18,3 +18,23 @@ models:
                 values: [missing, partial]
       - name: incident
         description: Outage the day belongs to, such as 2021-10. Null on normal days.
+  - name: dim_event_types
+    description: One row per GitHub event type, with a readable label, a category and the date it first appears in the data.
+    columns:
+      - name: event_type
+        description: GitHub event type name, as it appears in the activity tables.
+        data_tests: [unique, not_null]
+      - name: event_label
+        description: Readable name for dashboards, such as "Pull request".
+        data_tests: [not_null]
+      - name: event_category
+        description: code, collaboration, repo_management or community.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [code, collaboration, repo_management, community]
+      - name: is_contribution
+        description: True for event types that count as contributing to a project.
+        data_tests: [not_null]
+      - name: recorded_from
+        description: First date the type appears in the data. PullRequestReviewEvent starts on 2020-08-18, the rest on 2020-01-01.
