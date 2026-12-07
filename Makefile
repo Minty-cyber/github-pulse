@@ -9,7 +9,7 @@ DATASETS = $(shell bq ls --project_id=$(PROJECT) | awk 'NR>2 {print $$1}')
 SIZES    = $(foreach d,$(DATASETS),select "$(d)" as dataset, table_id, size_bytes from `$(PROJECT).$(d).__TABLES__` union all) select "none" as dataset, "none" as table_id, 0 as size_bytes
 
 .DEFAULT_GOAL := help
-.PHONY: help deps seed build test dim-dates dim-event-types check-dim-event-types dim-repos check-dim-repos dim-actors check-dim-actors check-dim-dates dry-run-dim-dates datasets free-tier quota-today top-queries storage-total storage-by-dataset storage-top-tables
+.PHONY: help deps seed build test dim-dates dim-event-types check-dim-event-types dim-repos check-dim-repos dim-actors check-dim-actors fct-repo-events check-fct-repo-events check-dim-dates dry-run-dim-dates datasets free-tier quota-today top-queries storage-total storage-by-dataset storage-top-tables
 
 help: ## Show this list
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "} {printf "  %-22s %s\n", $$1, $$2}'
@@ -32,6 +32,12 @@ dim-dates: ## Build and test dim_dates
 	cd $(DBT_DIR) && $(DBT) build --select dim_dates
 
 ## BigQuery checks ---------------------------------------------------
+
+fct-repo-events: ## Build and test fct_daily_repo_events
+	cd $(DBT_DIR) && $(DBT) build --select fct_daily_repo_events
+
+check-fct-repo-events: ## Dev fact: expect 31 days (2024-12-01 to 2024-12-31)
+	$(BQ) 'select count(*) as row_count, count(distinct event_date) as days, min(event_date) as first_day, max(event_date) as last_day, sum(event_count) as events from `$(PROJECT).dbt_dev_core.fct_daily_repo_events`'
 
 dim-actors: ## Build and test dim_actors
 	cd $(DBT_DIR) && $(DBT) build --select dim_actors
