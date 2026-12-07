@@ -48,3 +48,63 @@ models:
       - name: days_in_month
         description: Number of calendar days in the month.
         data_tests: [not_null]
+
+  - name: rpt_yearly_overview
+    description: One row per year with headline totals, activity shares, active repositories and actors, and star events. Feeds the Year-in-Review summary tiles.
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "events = bot_events + automated_events + human_events"
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "abs(bot_share + automated_share + human_share - 1) < 0.000001"
+    columns:
+      - name: year
+        description: Calendar year.
+        data_tests: [unique, not_null]
+      - name: events
+        description: Total events in the year.
+        data_tests: [not_null]
+      - name: bot_events
+        description: Events from declared bots (logins ending in [bot] or in the known_bots seed).
+      - name: automated_events
+        description: Events from non-bot actors on repositories flagged as automated.
+      - name: human_events
+        description: All remaining events.
+      - name: bot_share
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 1
+      - name: automated_share
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 1
+      - name: human_share
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 1
+      - name: active_repos
+        description: Repositories with at least one event in the year.
+        data_tests: [not_null]
+      - name: active_human_repos
+        description: Active repositories that are not flagged as automated.
+      - name: active_actors
+        description: Actors with at least one event in the year, including bots.
+        data_tests: [not_null]
+      - name: active_human_actors
+        description: Active actors that are not bots and not suspected automation.
+      - name: star_events
+        description: WatchEvent count, one per star.
+      - name: days_in_year
+        description: Calendar days in the year.
+      - name: outage_days
+        description: Days in the year with missing or partial source data.
+        data_tests: [not_null]
+      - name: events_growth_vs_prior_year
+        description: Change in events compared with the previous year, as a fraction. Null for the first year.
