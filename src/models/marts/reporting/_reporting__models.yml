@@ -1,0 +1,50 @@
+version: 2
+
+models:
+  - name: rpt_monthly_activity
+    description: >
+      Monthly event counts by event category and activity type (bot, automated
+      repository or human). Feeds the month-by-month and bot-versus-human panels.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [month_start, event_category, activity_type]
+    columns:
+      - name: month_start
+        description: First day of the month.
+        data_tests: [not_null]
+      - name: year
+        description: Calendar year.
+        data_tests: [not_null]
+      - name: month
+        description: Calendar month, 1 to 12.
+        data_tests: [not_null]
+      - name: event_category
+        description: code, collaboration, repo_management or community.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [code, collaboration, repo_management, community]
+      - name: activity_type
+        description: >
+          bot when the actor's login is flagged as a bot; automated when the
+          repository is flagged as automated; human otherwise.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [bot, automated, human]
+      - name: events
+        description: Number of events.
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 1
+      - name: outage_days
+        description: Days in the month with missing or partial source data.
+        data_tests: [not_null]
+      - name: days_in_month
+        description: Number of calendar days in the month.
+        data_tests: [not_null]

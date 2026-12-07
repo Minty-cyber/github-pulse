@@ -9,7 +9,7 @@ DATASETS = $(shell bq ls --project_id=$(PROJECT) | awk 'NR>2 {print $$1}')
 SIZES    = $(foreach d,$(DATASETS),select "$(d)" as dataset, table_id, size_bytes from `$(PROJECT).$(d).__TABLES__` union all) select "none" as dataset, "none" as table_id, 0 as size_bytes
 
 .DEFAULT_GOAL := help
-.PHONY: help deps seed build test dim-dates dim-event-types check-dim-event-types dim-repos check-dim-repos dim-actors check-dim-actors fct-repo-events check-fct-repo-events fct-actor-events check-fct-actor-events check-dim-dates dry-run-dim-dates datasets free-tier quota-today top-queries storage-total storage-by-dataset storage-top-tables
+.PHONY: help deps seed build test dim-dates dim-event-types check-dim-event-types dim-repos check-dim-repos dim-actors check-dim-actors fct-repo-events check-fct-repo-events fct-actor-events check-fct-actor-events rpt-monthly-activity check-rpt-monthly-activity check-dim-dates dry-run-dim-dates datasets free-tier quota-today top-queries storage-total storage-by-dataset storage-top-tables
 
 help: ## Show this list
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "} {printf "  %-22s %s\n", $$1, $$2}'
@@ -44,6 +44,12 @@ fct-actor-events: ## Build and test fct_daily_actor_events
 
 check-fct-actor-events: ## Dev fact: expect 31 days (2024-12-01 to 2024-12-31)
 	$(BQ) 'select count(*) as row_count, count(distinct event_date) as days, count(distinct actor_login) as actors, min(event_date) as first_day, max(event_date) as last_day, sum(event_count) as events from `$(PROJECT).dbt_dev_core.fct_daily_actor_events`'
+
+rpt-monthly-activity: ## Build and test rpt_monthly_activity
+	cd $(DBT_DIR) && $(DBT) build --select rpt_monthly_activity
+
+check-rpt-monthly-activity: ## Dev: one month (2024-12-01), three activity types
+	$(BQ) 'select activity_type, count(*) as row_count, sum(events) as events, min(month_start) as first_month, max(month_start) as last_month from `$(PROJECT).dbt_dev_reporting.rpt_monthly_activity` group by 1 order by 1'
 
 dim-actors: ## Build and test dim_actors
 	cd $(DBT_DIR) && $(DBT) build --select dim_actors
