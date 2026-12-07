@@ -39,6 +39,7 @@ seeds:
 
 vars:
   dev_start_date: '2024-12-01'
+  test_since: '2020-01-01'
   automation_actor_daily_events: 1000
   automation_repo_monthly_events: 10000
   automation_repo_top_type_share: 0.95

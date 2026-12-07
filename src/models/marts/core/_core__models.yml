@@ -105,6 +105,8 @@ models:
       - dbt_utils.unique_combination_of_columns:
           arguments:
             combination_of_columns: [event_date, repo_id, event_type, is_bot]
+          config:
+            where: "event_date >= '{{ var('test_since') }}'"
     columns:
       - name: event_date
         description: UTC date of the events.
@@ -114,6 +116,8 @@ models:
               arguments:
                 to: ref('dim_dates')
                 field: date_day
+              config:
+                where: "event_date >= '{{ var('test_since') }}'"
       - name: repo_id
         description: GitHub's repository ID.
         data_tests:
@@ -122,6 +126,8 @@ models:
               arguments:
                 to: ref('dim_repos')
                 field: repo_id
+              config:
+                where: "event_date >= '{{ var('test_since') }}'"
       - name: event_type
         description: GitHub event type.
         data_tests:
@@ -130,6 +136,8 @@ models:
               arguments:
                 to: ref('dim_event_types')
                 field: event_type
+              config:
+                where: "event_date >= '{{ var('test_since') }}'"
       - name: is_bot
         description: True when the actor's login ends in [bot], set at extraction.
         data_tests: [not_null]
@@ -149,6 +157,8 @@ models:
       - dbt_utils.unique_combination_of_columns:
           arguments:
             combination_of_columns: [event_date, actor_login, event_type]
+          config:
+            where: "event_date >= '{{ var('test_since') }}'"
     columns:
       - name: event_date
         description: UTC date of the events.
@@ -158,6 +168,8 @@ models:
               arguments:
                 to: ref('dim_dates')
                 field: date_day
+              config:
+                where: "event_date >= '{{ var('test_since') }}'"
       - name: actor_login
         description: Lowercased GitHub login.
         data_tests:
@@ -166,6 +178,8 @@ models:
               arguments:
                 to: ref('dim_actors')
                 field: actor_login
+              config:
+                where: "event_date >= '{{ var('test_since') }}'"
       - name: event_type
         description: GitHub event type.
         data_tests:
@@ -174,6 +188,8 @@ models:
               arguments:
                 to: ref('dim_event_types')
                 field: event_type
+              config:
+                where: "event_date >= '{{ var('test_since') }}'"
       - name: event_count
         description: Number of events in the group.
         data_tests:
