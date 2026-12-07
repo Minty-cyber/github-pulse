@@ -1,0 +1,119 @@
+// github-pulse: mart layer ERD (planned)
+// Render by pasting into https://dbdiagram.io/d
+//
+// Two fact tables share conformed dimensions (see docs/data_model.md).
+// Column names come from the staging and intermediate models; marts that
+// do not exist yet are marked "proposed".
+
+Project github_pulse {
+  database_type: 'BigQuery'
+  Note: 'Year-in-Review star schema over GH Archive daily aggregates, 2020-01-01 to 2024-12-31'
+}
+
+// ---------------------------------------------------------------------
+// Dimensions
+// ---------------------------------------------------------------------
+
+Table dim_dates {
+  date_day date [pk, note: 'One row per day, 2020-01-01 to 2024-12-31 (dbt_utils.date_spine)']
+  year int64
+  quarter int64
+  month int64
+  day_of_week int64
+  is_weekend bool
+  is_outage_day bool [note: 'True when the date is listed in the data_quality_dates seed']
+  issue_type string [note: 'partial or missing; null on normal days']
+  incident string [note: 'e.g. 2021-10 for the October 2021 outage']
+
+  Note: 'proposed. Date spine left joined to the data_quality_dates seed.'
+}
+
+Table dim_repos {
+  repo_id int64 [pk, note: "GitHub's repository ID; the stable key, names change"]
+  repo_full_name string [note: 'Latest owner/name']
+  repo_owner string
+  repo_name string
+  name_change_count int64 [note: 'Times the repo has been renamed']
+  first_activity_date date
+  latest_activity_date date
+  is_automated bool [note: 'From int_repo_activity_profile']
+  automated_months int64
+  max_monthly_events int64
+
+  Note: 'proposed. int_repo_latest_name joined to int_repo_activity_profile on repo_id (SCD type 1).'
+}
+
+Table dim_actors {
+  actor_login string [pk, note: 'Lowercased login; GitHub logins are case-insensitive']
+  is_bot bool [note: 'Login ends in [bot] or is listed in the known_bots seed']
+  is_suspected_automation bool [note: 'Busiest day reached automation_actor_daily_events']
+  first_activity_date date
+  latest_activity_date date
+  active_days int64
+  total_events int64
+  max_daily_events int64
+
+  Note: 'proposed. From int_actor_first_last_seen.'
+}
+
+Table dim_event_types {
+  event_type string [pk, note: 'GitHub event type, e.g. PushEvent']
+  event_label string
+  event_category string [note: 'code, collaboration, repo_management or community']
+  is_contribution bool
+  recorded_from date [note: 'First date the type appears in the data, e.g. 2020-08-18 for PullRequestReviewEvent']
+  description string
+
+  Note: 'proposed. From the event_types seed.'
+}
+
+// ---------------------------------------------------------------------
+// Facts
+// ---------------------------------------------------------------------
+
+Table fct_daily_repo_events {
+  event_date date [not null]
+  repo_id int64 [not null]
+  event_type string [not null]
+  is_bot bool [not null]
+  event_count int64 [not null]
+
+  indexes {
+    (event_date, repo_id, event_type, is_bot) [pk]
+  }
+
+  Note: '''
+  proposed. Grain: one row per day, repo, event type and bot flag.
+  Partition by event_date and cluster by repo_id (about 2 billion rows in full).
+  Source: stg_github__repo_activity.
+  '''
+}
+
+Table fct_daily_actor_events {
+  event_date date [not null]
+  actor_login string [not null]
+  event_type string [not null]
+  event_count int64 [not null]
+
+  indexes {
+    (event_date, actor_login, event_type) [pk]
+  }
+
+  Note: '''
+  proposed. Grain: one row per day, actor login and event type.
+  Partition by event_date and cluster by actor_login.
+  Source: stg_github__actor_activity. is_bot lives on dim_actors.
+  '''
+}
+
+// ---------------------------------------------------------------------
+// Relationships (become dbt relationships tests)
+// ---------------------------------------------------------------------
+
+Ref: fct_daily_repo_events.event_date > dim_dates.date_day
+Ref: fct_daily_repo_events.repo_id > dim_repos.repo_id
+Ref: fct_daily_repo_events.event_type > dim_event_types.event_type
+
+Ref: fct_daily_actor_events.event_date > dim_dates.date_day
+Ref: fct_daily_actor_events.actor_login > dim_actors.actor_login
+Ref: fct_daily_actor_events.event_type > dim_event_types.event_type
