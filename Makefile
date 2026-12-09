@@ -11,7 +11,7 @@ SIZES    = $(foreach d,$(DATASETS),select "$(d)" as dataset, table_id, size_byte
 PROD     := --target prod
 
 .DEFAULT_GOAL := help
-.PHONY: help deps seed build test dim-dates dim-event-types check-dim-event-types dim-repos check-dim-repos dim-actors check-dim-actors fct-repo-events check-fct-repo-events fct-actor-events check-fct-actor-events rpt-monthly-activity check-rpt-monthly-activity rpt-yearly-overview check-rpt-yearly-overview prod-dataset prod-seed prod-staging prod-dry-run prod-intermediate prod-dims prod-facts prod-reporting prod-test-dims prod-test-reporting prod-test-facts check-dim-dates dry-run-dim-dates datasets free-tier quota-today top-queries storage-total storage-by-dataset storage-top-tables
+.PHONY: help deps seed build test dim-dates dim-event-types check-dim-event-types dim-repos check-dim-repos dim-actors check-dim-actors fct-repo-events check-fct-repo-events fct-actor-events check-fct-actor-events rpt-monthly-activity check-rpt-monthly-activity rpt-yearly-overview check-rpt-yearly-overview rpt-actor-summary check-rpt-actor-summary prod-dataset prod-seed prod-staging prod-dry-run prod-run prod-intermediate prod-dims prod-facts prod-reporting prod-test-dims prod-test-reporting prod-test-facts check-dim-dates dry-run-dim-dates datasets free-tier quota-today top-queries storage-total storage-by-dataset storage-top-tables
 
 help: ## Show this list
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "} {printf "  %-22s %s\n", $$1, $$2}'
@@ -59,6 +59,12 @@ rpt-yearly-overview: ## Build and test rpt_yearly_overview
 check-rpt-yearly-overview: ## Dev: one row (2024), shares add up to 1
 	$(BQ) 'select year, events, round(bot_share, 3) as bot_share, round(automated_share, 3) as automated_share, round(human_share, 3) as human_share, active_repos, active_human_repos, active_actors, active_human_actors, star_events, outage_days from `$(PROJECT).dbt_dev_reporting.rpt_yearly_overview` order by year'
 
+rpt-actor-summary: ## Build and test rpt_actor_summary
+	cd $(DBT_DIR) && $(DBT) build --select rpt_actor_summary
+
+check-rpt-actor-summary: ## Dev: actors by type and first-seen year
+	$(BQ) 'select actor_type, first_year, actors, total_events, one_day_actors, regular_actors from `$(PROJECT).dbt_dev_reporting.rpt_actor_summary` order by 1, 2'
+
 dim-actors: ## Build and test dim_actors
 	cd $(DBT_DIR) && $(DBT) build --select dim_actors
 
@@ -101,6 +107,9 @@ prod-dry-run: ## Bytes a model would scan in prod: make prod-dry-run MODEL=int_r
 	cd $(DBT_DIR) && $(DBT) compile $(PROD) --select $(MODEL)
 	$(BQ) --dry_run < $$(find $(DBT_DIR)/target/compiled -name '$(MODEL).sql' | head -1)
 
+prod-run: ## Build one model in prod: make prod-run MODEL=int_repo_latest_name
+	cd $(DBT_DIR) && $(DBT) run $(PROD) --select $(MODEL)
+
 prod-intermediate: ## 4. Build the intermediate tables (scans raw)
 	cd $(DBT_DIR) && $(DBT) run $(PROD) --select intermediate
 
@@ -114,7 +123,7 @@ prod-reporting: ## 7. Build the reporting tables (reads the facts)
 	cd $(DBT_DIR) && $(DBT) run $(PROD) --select rpt_monthly_activity rpt_yearly_overview
 
 prod-test-dims: ## Tests on the dimensions (cheap)
-	cd $(DBT_DIR) && $(DBT) test $(PROD) --select dim_dates dim_event_types dim_repos dim_actors
+	cd $(DBT_DIR) && $(DBT) test $(PROD) --indirect-selection cautious --select dim_dates dim_event_types dim_repos dim_actors
 
 prod-test-reporting: ## Tests on the reporting tables (cheap)
 	cd $(DBT_DIR) && $(DBT) test $(PROD) --select rpt_monthly_activity rpt_yearly_overview
